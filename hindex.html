@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Control de Castigos y Tiempo de Juego</title>
+<style>
+body { font-family: Arial, sans-serif; background:#111; color:#eee; margin:0; padding:20px; text-align:center; }
+h1 { font-size:2.8rem; margin:0.5em 0; }
+.container { display:flex; gap:30px; justify-content:center; flex-wrap:wrap; max-width:1400px; margin:0 auto; }
+.persona { background:#222; padding:25px; border-radius:12px; width:400px; box-shadow:0 4px 15px rgba(0,0,0,0.5); }
+.name { font-size:2rem; color:#63c7ff; margin-bottom:8px; }
+.time { font-size:4.5rem; font-weight:bold; color:#ff4444; margin:0.3em 0; letter-spacing: -2px; font-family: 'Courier New', monospace; }
+.stats { font-size:1.4rem; margin:1em 0; }
+.weekly-stats { background:#1a1a1a; padding:15px; border-radius:8px; margin:15px 0; font-size:1.1rem; }
+.weekly-stats div { margin:8px 0; }
+.juego-disponible { color:#2ecc40; font-weight:bold; font-size:1.3rem; }
+.juego-usado { color:#f39c12; }
+.sin-juego { background:#8b0000; padding:15px; border-radius:8px; color:#ff6666; font-size:1.2rem; font-weight:bold; margin:15px 0; }
+.barra-infracciones { background:#333; height:30px; border-radius:8px; margin:10px 0; overflow:hidden; position:relative; }
+.barra-relleno { height:100%; background:#2ecc40; transition:0.3s; display:flex; align-items:center; justify-content:center; color:#000; font-weight:bold; font-size:0.9rem; }
+button { font-size:1.5rem; padding:14px 28px; margin:10px 6px; border:none; border-radius:8px; cursor:pointer; min-width:140px; transition:0.3s; }
+button:hover:not(:disabled) { opacity:0.8; transform:scale(1.05); }
+.btn-mayor { background:#e74c3c; color:white; }
+.btn-menor { background:#f39c12; color:white; }
+.btn-reset { background:#7f8c8d; color:white; }
+.btn-final { background:#2ecc40; color:white; }
+.btn-juego { background:#3498db; color:white; }
+.btn-bloqueado { background:#555; color:#999; cursor:not-allowed !important; opacity:0.5; }
+.historial { margin-top:25px; font-size:1rem; opacity:0.85; text-align:left; }
+.historial h3 { margin:0.8em 0 0.4em; }
+.historial ul { padding-left:20px; margin:0; max-height:200px; overflow-y:auto; }
+#resultado-dia { font-size:2.1rem; color:#2ecc40; margin-top:30px; padding:20px; background:#1a1a1a; border-radius:8px; }
+.resumen-semanal { font-size:1.2rem; background:#1a3a1a; padding:20px; border-radius:8px; margin-top:20px; }
+.controls-buttons { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:25px; }
+.modal-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:1000; justify-content:center; align-items:center; }
+.modal-overlay.active { display:flex; }
+.modal-content { background:#1a1a1a; border:3px solid #2ecc40; border-radius:15px; padding:30px; max-width:600px; width:95%; box-shadow:0 10px 40px rgba(46,204,64,0.5); }
+.modal-title { font-size:2rem; color:#2ecc40; margin-bottom:20px; text-align:center; }
+.modal-message { font-size:1.3rem; margin:20px 0; }
+.btn-cerrar { background:#2ecc40; color:#111; padding:12px 24px; font-size:1.1rem; border:none; border-radius:8px; cursor:pointer; font-weight:bold; }
+.horario-info { background:#1a1a1a; padding:15px; border-radius:8px; margin:15px 0; font-size:1rem; }
+.horario-llegada { color:#2ecc40; font-weight:bold; font-size:1.1rem; }
+.actividades-hoy { background:#1a3a1a; padding:15px; border-radius:8px; margin:15px 0; }
+.sin-actividades { color:#999; padding:20px; text-align:center; }
+.actividad { background:#222; padding:12px; margin:8px 0; border-radius:8px; border-left:4px solid #9b59b6; text-align:left; }
+.actividad-titulo { font-weight:bold; color:#9b59b6; }
+.actividad-tiempo { color:#f39c12; font-size:0.9rem; }
+.actividad-respuesta { margin-top:8px; display:flex; gap:10px; }
+.btn-si { background:#2ecc40; color:#111; padding:8px 15px; border:none; border-radius:6px; cursor:pointer; font-weight:bold; font-size:1rem; }
+.btn-no { background:#e74c3c; color:white; padding:8px 15px; border:none; border-radius:6px; cursor:pointer; font-weight:bold; font-size:1rem; }
+.btn-comiendo { background:#f39c12; color:#111; padding:8px 15px; border:none; border-radius:6px; cursor:pointer; font-weight:bold; font-size:1rem; }
+.sin-telefono { background:#c0392b; color:#fff; padding:15px; border-radius:8px; margin:15px 0; font-size:1.1rem; font-weight:bold; }
+.estado-actual { background:#333; padding:15px; border-radius:8px; margin:15px 0; font-size:1.2rem; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h1>⏰ Control de Castigos y Tiempo de Juego</h1>
+
+<div class="container">
+  <!-- PERSONA 1: FADIEL -->
+  <div class="persona" id="p1">
+    <div class="name">Fadiel</div>
+    
+    <!-- HORARIOS Y ESTADO -->
+    <div class="horario-info">
+      <div class="horario-llegada">🚪 Llega a las: 16:30 (4:30 PM)</div>
+      <div style="margin-top:8px; font-size:0.9rem;">Tiempo total: 60 minutos</div>
+    </div>
+    
+    <div id="estadoActual1" class="estado-actual">⏳ Esperando llegada...</div>
+    
+    <!-- ACTIVIDADES DEL DÍA -->
+    <div class="actividades-hoy" id="actividadesFadiel"></div>
+    
+    <!-- TIMER Y STATS ORIGINALES -->
+    <div class="time" id="time1">--:--:--</div>
+    <div class="stats">
+      <span style="color:#e74c3c">Mayores: <span id="mayor1">0</span></span>
+      &nbsp;|&nbsp;
+      <span style="color:#f39c12">Menores: <span id="menor1">0</span></span>
+    </div>
+    
+    <!-- STATS SEMANALES -->
+    <div class="weekly-stats">
+      <h3 style="margin-top:0">📊 Esta Semana</h3>
+      <div style="color:#f39c12; font-size:1.2rem; font-weight:bold;">
+        Infracciones: <span id="infracTotal1">0</span> / 30
+      </div>
+      <div class="barra-infracciones">
+        <div class="barra-relleno" id="barra1" style="width:0%;">0%</div>
+      </div>
+      
+      <div id="alerta-sin-juego1" class="sin-juego" style="display:none;">
+        ❌ ¡LÍMITE ALCANZADO!<br>NO LE TOCA JUGAR ESTA SEMANA
+      </div>
+      
+      <div id="juego-info1">
+        <div class="juego-disponible">🎮 Disponible: <span id="tiempoDisponible1">180 min</span></div>
+        <div class="juego-usado">⏱️ Usado: <span id="tiempoUsado1">0 min</span></div>
+        <div>Restante: <span id="tiempoRestante1" style="color:#2ecc40">180 min</span></div>
+        <button class="btn-juego" id="btnJuego1" onclick="registrarTiempoJuego(1)">+ 30 min Juego</button>
+      </div>
+    </div>
+    
+    <div id="sinTelefono1" class="sin-telefono" style="display:none;">
+      📵 SIN PLAY / TELÉFONO<br>
+      Tiene <span id="diasSinJuego1">0</span> día(s) sin dispositivos
+    </div>
+    
+    <div class="historial" id="history1"><h3>Historial</h3><ul id="list1"></ul></div>
+  </div>
+
+  <!-- PERSONA 2: CAMILA -->
+  <div class="persona" id="p2">
+    <div class="name">Camila</div>
+    
+    <!-- HORARIOS Y ESTADO -->
+    <div class="horario-info">
+      <div class="horario-llegada">🚪 Llega a las: 15:40 (3:40 PM)</div>
+      <div style="margin-top:8px; font-size:0.9rem;">Tiempo total: 60 minutos</div>
+    </div>
+    
+    <div id="estadoActual2" class="estado-actual">⏳ Esperando llegada...</div>
+    
+    <!-- ACTIVIDADES DEL DÍA -->
+    <div class="actividades-hoy" id="actividadesCamila"></div>
+    
+    <!-- TIMER Y STATS ORIGINALES -->
+    <div class="time" id="time2">--:--:--</div>
+    <div class="stats">
+      <span style="color:#e74c3c">Mayores: <span id="mayor2">0</span></span>
+      &nbsp;|&nbsp;
+      <span style="color:#f39c12">Menores: <span id="menor2">0</span></span>
+    </div>
+    
+    <!-- STATS SEMANALES -->
+    <div class="weekly-stats">
+      <h3 style="margin-top:0">📊 Esta Semana</h3>
+      <div style="color:#f39c12; font-size:1.2rem; font-weight:bold;">
+        Infracciones: <span id="infracTotal2">0</span> / 30
+      </div>
+      <div class="barra-infracciones">
+        <div class="barra-relleno" id="barra2" style="width:0%;">0%</div>
+      </div>
+      
+      <div id="alerta-sin-juego2" class="sin-juego" style="display:none;">
+        ❌ ¡LÍMITE ALCANZADO!<br>NO LE TOCA JUGAR ESTA SEMANA
+      </div>
+      
+      <div id="juego-info2">
+        <div class="juego-disponible">🎮 Disponible: <span id="tiempoDisponible2">180 min</span></div>
+        <div class="juego-usado">⏱️ Usado: <span id="tiempoUsado2">0 min</span></div>
+        <div>Restante: <span id="tiempoRestante2" style="color:#2ecc40">180 min</span></div>
+        <button class="btn-juego" id="btnJuego2" onclick="registrarTiempoJuego(2)">+ 30 min Juego</button>
+      </div>
+    </div>
+    
+    <div id="sinTelefono2" class="sin-telefono" style="display:none;">
+      📵 SIN PLAY / TELÉFONO<br>
+      Tiene <span id="diasSinJuego2">0</span> día(s) sin dispositivos
+    </div>
+    
+    <div class="historial" id="history2"><h3>Historial</h3><ul id="list2"></ul></div>
+  </div>
+</div>
+
+<div class="controls-buttons">
+  <button class="btn-final" onclick="finalizarDia()">Finalizar Día</button>
+  <button style="background:#9b59b6; color:white; padding:16px 32px; font-size:1.2rem; min-width:200px;" onclick="finalizarSemana()">📅 Finalizar Semana</button>
+</div>
+
+<div id="resultado-dia"></div>
+<div class="resumen-semanal" id="resumenSemanal" style="display:none;"></div>
+
+<!-- MODAL DE ALERTA -->
+<div class="modal-overlay" id="modalAlerta">
+  <div class="modal-content">
+    <div class="modal-title" id="modalTitulo">⚠️ Alerta</div>
+    <div class="modal-message" id="modalMensaje"></div>
+    <button class="btn-cerrar" onclick="cerrarModal()">Aceptar</button>
+  </div>
+</div>
+
+<script>
+const storageKey = 'castigos_v5_fusionado';
+
+// HORARIOS Y ACTIVIDADES
+const HORARIOS = {
+  person1: {
+    name: "Fadiel",
+    llegada: { horas: 16, minutos: 30 },
+    actividades: [
+      { id: 1, nombre: "Arreglar sus cosas", duracion: 20 },
+      { id: 2, nombre: "Bañarse", duracion: 20 },
+      { id: 3, nombre: "Hacer tarea", duracion: 20 }
+    ]
+  },
+  person2: {
+    name: "Camila",
+    llegada: { horas: 15, minutos: 40 },
+    actividades: [
+      { id: 1, nombre: "Arreglar sus cosas", duracion: 20 },
+      { id: 2, nombre: "Bañarse", duracion: 20 },
+      { id: 3, nombre: "Hacer tarea", duracion: 20 }
+    ]
+  }
+};
+
+// DATOS PRINCIPALES
+let data = JSON.parse(localStorage.getItem(storageKey)) || {
+  person1: {
+    name: "Fadiel",
+    mayor: 0,
+    menor: 0,
+    tiempoRestante: 0,
+    mayorDia: 0,
+    menorDia: 0,
+    history: [],
+    consecutivos: { mayor: 0, menor: 0, last: "" },
+    intervalRun: false,
+    mayorSemana: 0,
+    menorSemana: 0,
+    tiempoJuegoUsado: 0,
+    tiempoJuegoDisponible: 180,
+    infracciones: 0,
+    infraccionesHoy: 0,
+    tiempoJuego: 180,
+    sinDispositivos: false,
+    diasSinJuego: 0,
+    actividadesRealizadas: []
+  },
+  person2: {
+    name: "Camila",
+    mayor: 0,
+    menor: 0,
+    tiempoRestante: 0,
+    mayorDia: 0,
+    menorDia: 0,
+    history: [],
+    consecutivos: { mayor: 0, menor: 0, last: "" },
+    intervalRun: false,
+    mayorSemana: 0,
+    menorSemana: 0,
+    tiempoJuegoUsado: 0,
+    tiempoJuegoDisponible: 180,
+    infracciones: 0,
+    infraccionesHoy: 0,
+    tiempoJuego: 180,
+    sinDispositivos: false,
+    diasSinJuego: 0,
+    actividadesRealizadas: []
+  }
+};
+
+const CASTIGOS = ["🧹 Barrer", "🧼 Fregar", "🧺 Trapear"];
+const PENALIZACION_MAYOR = 15;
+const PENALIZACION_MENOR = 5;
+const PENALIZACION_INFRACCION = 15;
+const TIEMPO_BASE_SEMANAL = 180;
+const LIMITE_INFRACCIONES = 30;
+const PENALIZACION_DIAS = 1;
+
+let timer1 = null, timer2 = null;
+
+function saveLocal() {
+  localStorage.setItem(storageKey, JSON.stringify(data));
+}
+
+function formatTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatMinutes(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function getKey(num) {
+  return num === 1 ? 'person1' : 'person2';
+}
+
+function alcanzoLimite(num) {
+  const key = getKey(num);
+  return (data[key].mayorSemana + data[key].menorSemana) >= LIMITE_INFRACCIONES;
+}
+
+function calcularTiempoDisponible(num) {
+  const key = getKey(num);
+  const totalInfracciones = data[key].mayorSemana + data[key].menorSemana;
+  if (totalInfracciones >= LIMITE_INFRACCIONES) {
+    data[key].tiempoJuegoDisponible = 0;
+    return 0;
+  }
+  const penalizacionTotal = (data[key].mayorSemana * PENALIZACION_MAYOR) + (data[key].menorSemana * PENALIZACION_MENOR);
+  const disponible = Math.max(0, TIEMPO_BASE_SEMANAL - penalizacionTotal);
+  data[key].tiempoJuegoDisponible = disponible;
+  return disponible;
+}
+
+function mostrarAlerta(titulo, mensaje) {
+  document.getElementById('modalTitulo').textContent = titulo;
+  document.getElementById('modalMensaje').textContent = mensaje;
+  document.getElementById('modalAlerta').classList.add('active');
+}
+
+function cerrarModal() {
+  document.getElementById('modalAlerta').classList.remove('active');
+}
+
+function getHoraActual() {
+  const now = new Date();
+  return { horas: now.getHours(), minutos: now.getMinutes() };
+}
+
+function compararHoras(h1, h2) {
+  const total1 = h1.horas * 60 + h1.minutos;
+  const total2 = h2.horas * 60 + h2.minutos;
+  return total1 - total2;
+}
+
+function verificarLlegada(num) {
+  const key = getKey(num);
+  const horarioObj = HORARIOS[key];
+  const horaActual = getHoraActual();
+  const comparacion = compararHoras(horaActual, horarioObj.llegada);
+  if (comparacion >= 0) return true;
+  return false;
+}
+
+function registrarActividad(num, actividadId, respuesta) {
+  const key = getKey(num);
+  const horarioObj = HORARIOS[key];
+  const actividad = horarioObj.actividades.find(a => a.id === actividadId);
+  
+  data[key].actividadesRealizadas = data[key].actividadesRealizadas.filter(a => a.id !== actividadId);
+  data[key].actividadesRealizadas.push({
+    id: actividadId,
+    nombre: actividad.nombre,
+    respuesta: respuesta,
+    timestamp: new Date().toLocaleString()
+  });
+  
+  if (respuesta === 'no') {
+    data[key].infracciones++;
+    data[key].infraccionesHoy++;
+    data[key].tiempoJuego = Math.max(0, data[key].tiempoJuego - PENALIZACION_INFRACCION);
+    data[key].sinDispositivos = true;
+    data[key].diasSinJuego = PENALIZACION_DIAS;
+    
+    mostrarAlerta('⚠️ INFRACCIÓN', `${data[key].name} NO hizo: ${actividad.nombre}\n\n❌ -${PENALIZACION_INFRACCION} min de juego\n📵 ${PENALIZACION_DIAS} día sin dispositivos`);
+  }
+  
+  if (respuesta === 'si') {
+    mostrarAlerta('✅ EXCELENTE', `${data[key].name} completó: ${actividad.nombre}`);
+  }
+  
+  if (respuesta === 'comiendo') {
+    mostrarAlerta('🍽️ ANOTADO', `${data[key].name} está comiendo`);
+  }
+  
+  saveLocal();
+  renderizarActividades(num);
+  updateDisplay(num);
+}
+
+function renderizarActividades(num) {
+  const key = getKey(num);
+  const horarioObj = HORARIOS[key];
+  const container = document.getElementById(num === 1 ? 'actividadesFadiel' : 'actividadesCamila');
+  
+  if (!verificarLlegada(num)) {
+    container.innerHTML = '<div class="sin-actividades">⏳ Esperando a que llegue...</div>';
+    return;
+  }
+  
+  let html = '';
+  horarioObj.actividades.forEach(actividad => {
+    const realizada = data[key].actividadesRealizadas.find(a => a.id === actividad.id);
+    const estado = realizada ? realizada.respuesta : 'pendiente';
+    
+    let colorBorde = '#9b59b6';
+    let btnHTML = '';
+    
+    if (estado === 'pendiente') {
+      if (actividad.nombre.includes('Bañarse')) {
+        btnHTML = `
+          <button class="btn-si" onclick="registrarActividad(${num}, ${actividad.id}, 'si')">✅ SÍ</button>
+          <button class="btn-no" onclick="registrarActividad(${num}, ${actividad.id}, 'no')">❌ NO</button>
+          <button class="btn-comiendo" onclick="registrarActividad(${num}, ${actividad.id}, 'comiendo')">🍽️ Comiendo</button>
+        `;
+      } else {
+        btnHTML = `
+          <button class="btn-si" onclick="registrarActividad(${num}, ${actividad.id}, 'si')">✅ SÍ</button>
+          <button class="btn-no" onclick="registrarActividad(${num}, ${actividad.id}, 'no')">❌ NO</button>
+        `;
+      }
+    } else {
+      const col = estado === 'si' ? '#2ecc40' : estado === 'no' ? '#e74c3c' : '#f39c12';
+      btnHTML = `<span style="color:${col}; font-weight:bold;">${estado.toUpperCase()}</span>`;
+      if (estado === 'si') colorBorde = '#2ecc40';
+      else if (estado === 'no') colorBorde = '#e74c3c';
+      else if (estado === 'comiendo') colorBorde = '#f39c12';
+    }
+    
+    html += `
+      <div class="actividad" style="border-left-color:${colorBorde};">
+        <div class="actividad-titulo">${actividad.nombre}</div>
+        <div class="actividad-tiempo">⏱️ ${actividad.duracion} minutos</div>
+        <div class="actividad-respuesta">${btnHTML}</div>
+      </div>
+    `;
+  });
+  
+  container.innerHTML = html;
+}
+
+function addMayor(num) {
+  const key = getKey(num);
+  if (alcanzoLimite(num)) return;
+  
+  data[key].mayor++;
+  data[key].mayorDia++;
+  data[key].mayorSemana++;
+  
+  if(data[key].consecutivos.last === "mayor") {
+    data[key].consecutivos.mayor++;
+  } else {
+    data[key].consecutivos.mayor = 1;
+    data[key].consecutivos.menor = 0;
+    data[key].consecutivos.last = "mayor";
+  }
+  
+  if (data[key].consecutivos.mayor === 1) data[key].tiempoRestante += 3600;
+  else if (data[key].consecutivos.mayor === 2) data[key].tiempoRestante += 3600;
+  else if (data[key].consecutivos.mayor === 3) data[key].tiempoRestante = 24 * 3600;
+  else if (data[key].consecutivos.mayor > 3) {
+    data[key].consecutivos.mayor = 1;
+    data[key].tiempoRestante += 3600;
+  }
+  
+  calcularTiempoDisponible(num);
+  saveLocal();
+  updateDisplay(num);
+  startTimer(num);
+  
+  if (alcanzoLimite(num)) {
+    mostrarAlerta('🚨 LÍMITE', `¡${data[key].name} ALCANZÓ 30 INFRACCIONES! NO JUEGA ESTA SEMANA.`);
+  }
+}
+
+function addMenor(num) {
+  const key = getKey(num);
+  if (alcanzoLimite(num)) return;
+  
+  data[key].menor++;
+  data[key].menorDia++;
+  data[key].menorSemana++;
+  
+  if(data[key].consecutivos.last === "menor") {
+    data[key].consecutivos.menor++;
+  } else {
+    data[key].consecutivos.menor = 1;
+    data[key].consecutivos.mayor = 0;
+    data[key].consecutivos.last = "menor";
+  }
+  
+  if (data[key].consecutivos.menor === 1) data[key].tiempoRestante += 1800;
+  else if (data[key].consecutivos.menor === 2) data[key].tiempoRestante += 1800;
+  else if (data[key].consecutivos.menor === 3) data[key].tiempoRestante = 12 * 3600;
+  else if (data[key].consecutivos.menor > 3) {
+    data[key].consecutivos.menor = 1;
+    data[key].tiempoRestante += 1800;
+  }
+  
+  calcularTiempoDisponible(num);
+  saveLocal();
+  updateDisplay(num);
+  startTimer(num);
+  
+  if (alcanzoLimite(num)) {
+    mostrarAlerta('🚨 LÍMITE', `¡${data[key].name} ALCANZÓ 30 INFRACCIONES! NO JUEGA ESTA SEMANA.`);
+  }
+}
+
+function resetPerson(num) {
+  const key = getKey(num);
+  data[key].mayor = 0;
+  data[key].menor = 0;
+  data[key].tiempoRestante = 0;
+  data[key].consecutivos = { mayor: 0, menor: 0, last: "" };
+  clearInterval(num === 1 ? timer1 : timer2);
+  data[key].intervalRun = false;
+  saveLocal();
+  updateDisplay(num);
+}
+
+function registrarTiempoJuego(num) {
+  const key = getKey(num);
+  const tiempoDisponible = calcularTiempoDisponible(num);
+  
+  if (tiempoDisponible <= 0) {
+    mostrarAlerta('❌ SIN TIEMPO', `${data[key].name} NO TIENE TIEMPO DE JUEGO.`);
+    return;
+  }
+  
+  const tiempoARestar = Math.min(30, tiempoDisponible);
+  data[key].tiempoJuegoUsado += tiempoARestar;
+  data[key].tiempoJuegoDisponible -= tiempoARestar;
+  
+  saveLocal();
+  updateDisplay(num);
+}
+
+function startTimer(num) {
+  const key = getKey(num);
+  if (data[key].intervalRun || data[key].tiempoRestante <= 0) return;
+  
+  data[key].intervalRun = true;
+  
+  const timerFn = function() {
+    data[key].tiempoRestante--;
+    
+    if (data[key].tiempoRestante <= 0) {
+      clearInterval(num === 1 ? timer1 : timer2);
+      data[key].intervalRun = false;
+      
+      if(data[key].mayor > 0 || data[key].menor > 0) {
+        data[key].history.push({
+          time: new Date().toLocaleString(),
+          mayor: data[key].mayor,
+          menor: data[key].menor
+        });
+        data[key].mayor = 0;
+        data[key].menor = 0;
+        data[key].consecutivos = { mayor: 0, menor: 0, last: "" };
+        saveLocal();
+        updateDisplay(num);
+      }
+    }
+    
+    saveLocal();
+    updateDisplay(num);
+  };
+  
+  if(num === 1) timer1 = setInterval(timerFn, 1000);
+  if(num === 2) timer2 = setInterval(timerFn, 1000);
+}
+
+function updateDisplay(num) {
+  const key = getKey(num);
+  
+  document.getElementById('mayor' + num).textContent = data[key].mayor;
+  document.getElementById('menor' + num).textContent = data[key].menor;
+  
+  const t = data[key].tiempoRestante;
+  document.getElementById('time' + num).textContent = t > 0 ? formatTime(t) : "--:--:--";
+  
+  // ACTUALIZAR ESTADO ACTUAL
+  const estadoElement = document.getElementById(`estadoActual${num}`);
+  if (verificarLlegada(num)) {
+    const actividadesPendientes = HORARIOS[key].actividades.length - data[key].actividadesRealizadas.length;
+    estadoElement.innerHTML = `
+      <span style="color:#2ecc40;">✅ Presente</span><br>
+      <span style="font-size:0.9rem; color:#999;">Actividades pendientes: ${actividadesPendientes}</span>
+    `;
+  } else {
+    const horaLlegada = `${String(HORARIOS[key].llegada.horas).padStart(2, '0')}:${String(HORARIOS[key].llegada.minutos).padStart(2, '0')}`;
+    estadoElement.innerHTML = `⏳ Llega a las ${horaLlegada}`;
+  }
+  
+  const totalInfracciones = data[key].mayorSemana + data[key].menorSemana;
+  const porcentaje = Math.min((totalInfracciones / LIMITE_INFRACCIONES) * 100, 100);
+  
+  document.getElementById('infracTotal' + num).textContent = totalInfracciones;
+  const barraElement = document.getElementById('barra' + num);
+  barraElement.style.width = porcentaje + '%';
+  barraElement.textContent = Math.round(porcentaje) + '%';
+  
+  if (porcentaje < 50) {
+    barraElement.style.background = '#2ecc40';
+  } else if (porcentaje < 80) {
+    barraElement.style.background = '#f39c12';
+  } else {
+    barraElement.style.background = '#e74c3c';
+  }
+  
+  const alertaElement = document.getElementById('alerta-sin-juego' + num);
+  const juegoInfoElement = document.getElementById('juego-info' + num);
+  const btnJuegoElement = document.getElementById('btnJuego' + num);
+  
+  if (alcanzoLimite(num)) {
+    alertaElement.style.display = 'block';
+    juegoInfoElement.style.display = 'none';
+    btnJuegoElement.disabled = true;
+    btnJuegoElement.className = 'btn-juego btn-bloqueado';
+  } else {
+    alertaElement.style.display = 'none';
+    juegoInfoElement.style.display = 'block';
+    btnJuegoElement.disabled = false;
+    btnJuegoElement.className = 'btn-juego';
+  }
+  
+  calcularTiempoDisponible(num);
+  document.getElementById('tiempoDisponible' + num).textContent = formatMinutes(data[key].tiempoJuegoDisponible);
+  document.getElementById('tiempoUsado' + num).textContent = formatMinutes(data[key].tiempoJuegoUsado);
+  document.getElementById('tiempoRestante' + num).textContent = formatMinutes(Math.max(0, data[key].tiempoJuegoDisponible));
+  
+  const sinDispositivoEl = document.getElementById(`sinTelefono${num}`);
+  if (data[key].sinDispositivos) {
+    sinDispositivoEl.style.display = 'block';
+    document.getElementById(`diasSinJuego${num}`).textContent = data[key].diasSinJuego;
+  } else {
+    sinDispositivoEl.style.display = 'none';
+  }
+  
+  const ul = document.getElementById('list' + num);
+  ul.innerHTML = '';
+  data[key].actividadesRealizadas.slice(-10).reverse().forEach(ev => {
+    const li = document.createElement('li');
+    const emoji = ev.respuesta === 'si' ? '✅' : ev.respuesta === 'no' ? '❌' : '🍽️';
+    li.textContent = `${emoji} ${ev.nombre} - ${ev.respuesta.toUpperCase()} (${ev.timestamp})`;
+    ul.appendChild(li);
+  });
+  
+  renderizarActividades(num);
+}
+
+function finalizarDia() {
+  let faltas1 = data.person1.mayorDia + data.person1.menorDia;
+  let faltas2 = data.person2.mayorDia + data.person2.menorDia;
+  let resultado = '';
+  
+  if (faltas1 > faltas2) {
+    resultado = `🚨 ${data.person1.name} tuvo más infracciones hoy (${faltas1}). Castigo: ${CASTIGOS[Math.floor(Math.random() * CASTIGOS.length)]}`;
+  } else if (faltas2 > faltas1) {
+    resultado = `🚨 ${data.person2.name} tuvo más infracciones hoy (${faltas2}). Castigo: ${CASTIGOS[Math.floor(Math.random() * CASTIGOS.length)]}`;
+  } else {
+    resultado = "🎉 ¡Empate! Nadie recibe castigo hoy.";
+  }
+  
+  document.getElementById("resultado-dia").textContent = resultado;
+  
+  data.person1.mayorDia = 0;
+  data.person1.menorDia = 0;
+  data.person1.infraccionesHoy = 0;
+  data.person1.actividadesRealizadas = [];
+  
+  data.person2.mayorDia = 0;
+  data.person2.menorDia = 0;
+  data.person2.infraccionesHoy = 0;
+  data.person2.actividadesRealizadas = [];
+  
+  saveLocal();
+  updateDisplay(1);
+  updateDisplay(2);
+}
+
+function finalizarSemana() {
+  calcularTiempoDisponible(1);
+  calcularTiempoDisponible(2);
+  
+  const p1 = data.person1;
+  const p2 = data.person2;
+  
+  const total1 = p1.mayorSemana + p1.menorSemana;
+  const total2 = p2.mayorSemana + p2.menorSemana;
+  
+  const bloqueado1 = total1 >= LIMITE_INFRACCIONES;
+  const bloqueado2 = total2 >= LIMITE_INFRACCIONES;
+  
+  const resumen = document.getElementById('resumenSemanal');
+  
+  resumen.innerHTML = `<h2>📅 RESUMEN SEMANAL</h2>
+    <div style="display:flex; gap:30px; justify-content:center; flex-wrap:wrap;">
+      <div style="background:#222; padding:20px; border-radius:8px; min-width:320px; ${bloqueado1 ? 'border:3px solid #e74c3c;' : ''}">
+        <h3 style="color:#63c7ff; font-size:1.5rem;">👤 ${p1.name}</h3>
+        <div style="text-align:left; margin:15px 0;">
+          <p>📍 Total: <strong style="color:${total1 >= LIMITE_INFRACCIONES ? '#e74c3c' : '#f39c12'}">${total1} / ${LIMITE_INFRACCIONES}</strong></p>
+          <p style="margin:5px 0;">  Mayores: ${p1.mayorSemana} × -${PENALIZACION_MAYOR}m = -${p1.mayorSemana * PENALIZACION_MAYOR}m</p>
+          <p style="margin:5px 0;">  Menores: ${p1.menorSemana} × -${PENALIZACION_MENOR}m = -${p1.menorSemana * PENALIZACION_MENOR}m</p>
+        </div>
+        <hr style="opacity:0.3">
+        ${bloqueado1 ? `<div style="background:#8b0000; padding:15px; border-radius:8px; color:#ff6666; font-weight:bold;">❌ ¡LÍMITE ALCANZADO!<br>🚫 NO JUEGA ESTA SEMANA</div>` : `<p>🎮 Base: <strong>${formatMinutes(TIEMPO_BASE_SEMANAL)}</strong></p><p>➖ Penalización: <strong style="color:#e74c3c">-${(p1.mayorSemana * PENALIZACION_MAYOR) + (p1.menorSemana * PENALIZACION_MENOR)}m</strong></p><p style="font-size:1.3rem; color:#2ecc40;">✅ Disponible: ${formatMinutes(p1.tiempoJuegoDisponible)}</p><p>⏱️ Usado: ${formatMinutes(p1.tiempoJuegoUsado)}</p>`}
+      </div>
+      
+      <div style="background:#222; padding:20px; border-radius:8px; min-width:320px; ${bloqueado2 ? 'border:3px solid #e74c3c;' : ''}">
+        <h3 style="color:#63c7ff; font-size:1.5rem;">👤 ${p2.name}</h3>
+        <div style="text-align:left; margin:15px 0;">
+          <p>📍 Total: <strong style="color:${total2 >= LIMITE_INFRACCIONES ? '#e74c3c' : '#f39c12'}">${total2} / ${LIMITE_INFRACCIONES}</strong></p>
+          <p style="margin:5px 0;">  Mayores: ${p2.mayorSemana} × -${PENALIZACION_MAYOR}m = -${p2.mayorSemana * PENALIZACION_MAYOR}m</p>
+          <p style="margin:5px 0;">  Menores: ${p2.menorSemana} × -${PENALIZACION_MENOR}m = -${p2.menorSemana * PENALIZACION_MENOR}m</p>
+        </div>
+        <hr style="opacity:0.3">
+        ${bloqueado2 ? `<div style="background:#8b0000; padding:15px; border-radius:8px; color:#ff6666; font-weight:bold;">❌ ¡LÍMITE ALCANZADO!<br>🚫 NO JUEGA ESTA SEMANA</div>` : `<p>🎮 Base: <strong>${formatMinutes(TIEMPO_BASE_SEMANAL)}</strong></p><p>➖ Penalización: <strong style="color:#e74c3c">-${(p2.mayorSemana * PENALIZACION_MAYOR) + (p2.menorSemana * PENALIZACION_MENOR)}m</strong></p><p style="font-size:1.3rem; color:#2ecc40;">✅ Disponible: ${formatMinutes(p2.tiempoJuegoDisponible)}</p><p>⏱️ Usado: ${formatMinutes(p2.tiempoJuegoUsado)}</p>`}
+      </div>
+    </div>
+    
+    <div style="margin-top:30px; text-align:center;">
+      <button style="background:#27ae60; color:white; padding:14px 28px; font-size:1.2rem; border:none; border-radius:8px; cursor:pointer; margin:10px;" onclick="resetearSemana()">🔄 Nueva Semana</button>
+      <button style="background:#e74c3c; color:white; padding:14px 28px; font-size:1.2rem; border:none; border-radius:8px; cursor:pointer; margin:10px;" onclick="cerrarResumen()">✖️ Cerrar</button>
+    </div>`;
+  
+  resumen.style.display = 'block';
+}
+
+function resetearSemana() {
+  data.person1.mayorSemana = 0;
+  data.person1.menorSemana = 0;
+  data.person1.tiempoJuegoUsado = 0;
+  data.person1.tiempoJuegoDisponible = TIEMPO_BASE_SEMANAL;
+  data.person1.infracciones = 0;
+  data.person1.infraccionesHoy = 0;
+  data.person1.tiempoJuego = 180;
+  data.person1.sinDispositivos = false;
+  data.person1.diasSinJuego = 0;
+  
+  data.person2.mayorSemana = 0;
+  data.person2.menorSemana = 0;
+  data.person2.tiempoJuegoUsado = 0;
+  data.person2.tiempoJuegoDisponible = TIEMPO_BASE_SEMANAL;
+  data.person2.infracciones = 0;
+  data.person2.infraccionesHoy = 0;
+  data.person2.tiempoJuego = 180;
+  data.person2.sinDispositivos = false;
+  data.person2.diasSinJuego = 0;
+  
+  document.getElementById('resultado-dia').textContent = '';
+  cerrarResumen();
+  saveLocal();
+  updateDisplay(1);
+  updateDisplay(2);
+}
+
+function cerrarResumen() {
+  document.getElementById('resumenSemanal').style.display = 'none';
+}
+
+// INICIALIZAR
+window.addEventListener('DOMContentLoaded', function() {
+  updateDisplay(1);
+  updateDisplay(2);
+});
+
+updateDisplay(1);
+updateDisplay(2);
+</script>
+</body>
+</html>
